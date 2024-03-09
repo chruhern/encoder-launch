@@ -7,6 +7,8 @@
       <itemPath>../../../ECE167/Common/BOARD.h</itemPath>
       <itemPath>../../../ECE167/Common/AD.h</itemPath>
       <itemPath>../../../ECE167/Common/serial.h</itemPath>
+      <itemPath>RotaryEncoder.h</itemPath>
+      <itemPath>../../../ECE167/Common/timers.h</itemPath>
     </logicalFolder>
     <logicalFolder name="LinkerScript"
                    displayName="Linker Files"
@@ -19,6 +21,8 @@
       <itemPath>../../../ECE167/Common/BOARD.c</itemPath>
       <itemPath>Encoder_Launch_Main.c</itemPath>
       <itemPath>../../../ECE167/Common/serial.c</itemPath>
+      <itemPath>RotaryEncoder.c</itemPath>
+      <itemPath>../../../ECE167/Common/timers.c</itemPath>
     </logicalFolder>
     <logicalFolder name="ExternalFiles"
                    displayName="Important Files"
