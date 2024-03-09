@@ -39,6 +39,10 @@ static encoderstate state = zero;
  * @return SUCCESS or ERROR (as defined in BOARD.h)
  */
 char QEI_Init(void);
+
+/***
+ QEI STATE MACHINE 
+ */
 int QEI_StateMachine(char A, char B);
 
 

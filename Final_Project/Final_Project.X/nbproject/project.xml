@@ -14,6 +14,7 @@
             <make-dep-projects/>
             <sourceRootList>
                 <sourceRootElem>../../../ECE167/Common</sourceRootElem>
+                <sourceRootElem>../../Common</sourceRootElem>
             </sourceRootList>
             <confList>
                 <confElem>
