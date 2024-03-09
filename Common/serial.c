@@ -432,7 +432,7 @@ unsigned char getOverflow(CBRef cB)
 
 
 
-#define SERIAL_TEST
+//#define SERIAL_TEST
 #ifdef SERIAL_TEST
 #include "serial.h"
 #include "BOARD.h"

@@ -104,9 +104,9 @@ void __ISR(_CHANGE_NOTICE_VECTOR) ChangeNotice_Handler(void) {
     char B = PORTDbits.RD7; // pin 37
 
     newtime = TIMERS_GetMilliSeconds();
-    if (newtime - oldtime >= 2) { // check timers for de-bounce  
+    if (newtime - oldtime >= 2) { // de bounce using timers 
         QEI_ResetPosition();    // check position
         QEI_StateMachine(A, B); // call QEI state machine 
         oldtime = newtime;  // reset timers 
     }
-} // ISR 
+} 
