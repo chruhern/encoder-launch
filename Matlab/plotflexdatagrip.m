@@ -87,3 +87,6 @@ syms x
 eqn = p(1)*x^2 + p(2)*x + p(3) == 965
 S = solve(eqn)
 eval(S)
+
+T = table(x,data,polyFit,polyFit-data,'VariableNames',{'X','Y','Fit','FitError'})
+mean(polyFit-data)

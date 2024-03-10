@@ -24,6 +24,8 @@
 #define quadraticMinX 66.202 //the x value at the min of the quadratic eq
 #define quadraticMinY 556.389
 #define quadraticMaxY 968.801
+#define lowThreshold 50
+#define requiredFlickDelta 15
 
 int main(int argc, char** argv) {
     BOARD_Init();
@@ -33,6 +35,11 @@ int main(int argc, char** argv) {
     TIMERS_Init();
     unsigned int oldMs = 0; 
 
+    float result = -1; //if you see this number, an error has occurred
+    float oldResult = 0;
+    
+    //objects in world are defined as float coordinates x and y, with radius r
+    
     while (1) {
         unsigned int ms = TIMERS_GetMilliSeconds();
         if (ms - oldMs >= MSDIFF) { //one ms has passed   
@@ -50,7 +57,6 @@ int main(int argc, char** argv) {
             //980 = 0%
             //730 = 50%
             //560 = 100%
-            float result = -1; //if you see this number, an error has occurred
             if (y < quadraticMinY){
                 result = 100;
             }
@@ -61,7 +67,16 @@ int main(int argc, char** argv) {
                 float eq = -(b+sqrt(pow(b,2)-4*a*c+4*a*y))/(2*a); //solves for x of the quadratic eq
                 result = eq * 100/quadraticMinX;
             } 
-            printf("Shot power: %f\n", result);
+            float delta = oldResult-result;//abs(result - oldResult);
+            oldResult = result;
+            printf("Shot power: %f; delta: %f\n", result, delta);
+            
+            //flick detection: when it hits 0 or near zero, and the difference between last value is high
+            if (result <= lowThreshold && delta >= requiredFlickDelta){
+                printf("\nflick detected!\n");
+            }
+            //
+            
         } 
         
     }
