@@ -1,0 +1,8 @@
+build/default/production/Encoder_Launch_Main.o: Encoder_Launch_Main.c \
+ ../../Common/AD.h ../../Common/BOARD.h ../../Common/timers.h
+
+../../Common/AD.h:
+
+../../Common/BOARD.h:
+
+../../Common/timers.h:
