@@ -7,6 +7,13 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+<<<<<<< HEAD
+
+
+#ifdef MAIN
+int main(void){
+    
+=======
 #include <stdbool.h>
 #include <math.h>
 #include "AD.h"
@@ -80,5 +87,7 @@ int main(int argc, char** argv) {
         } 
         
     }
+>>>>>>> 860d84db49064de3e86c29584c89d6f30f597fbd
 }
 
+#endif

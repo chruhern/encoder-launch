@@ -18,25 +18,25 @@
 #include <timers.h>
 #include <pwm.h>
 
-// 
+/***
+ PUBLIC DEFINES 
+ */
 #define ZERO  0
 #define ONE 1
-#define INC 4
+#define INC 1
+#define MAX_ANGLE 90
+#define MIN_ANGLE 0
 
-
+#ifdef test
 typedef enum {
     zero, one, two, three
 } encoderstate; // encoder states 
-static encoderstate state = zero;
+static encoderstate state = two;
+#endif
 
 
-
-/**
- * @function QEI_Init(void)
- * @param none
- * @brief  Enables the Change Notify peripheral and sets up the interrupt, anything
- *         else that needs to be done to initialize the module. 
- * @return SUCCESS or ERROR (as defined in BOARD.h)
+/***
+ QEI INIT 
  */
 char QEI_Init(void);
 
@@ -46,11 +46,12 @@ char QEI_Init(void);
 int QEI_StateMachine(char A, char B);
 
 
-/**
- * @function QEI_GetPosition(void) 
- * @param none
- * @brief This function returns the current count of the Quadrature Encoder in ticks.      
-*/
+/***
+ QEI GET POSTION 
+ */
 int QEI_GetPosition(void);
 
+/***
+ QEI RESET POSITION 
+ */
 void QEI_ResetPosition(void);
