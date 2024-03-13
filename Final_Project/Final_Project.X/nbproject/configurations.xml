@@ -12,6 +12,7 @@
       <itemPath>../../Common/Oled.h</itemPath>
       <itemPath>../../Common/OledDriver.h</itemPath>
       <itemPath>../../Common/Ascii.h</itemPath>
+      <itemPath>../../Common/pwm.h</itemPath>
     </logicalFolder>
     <logicalFolder name="LinkerScript"
                    displayName="Linker Files"
@@ -29,6 +30,7 @@
       <itemPath>../../Common/Oled.c</itemPath>
       <itemPath>../../Common/OledDriver.c</itemPath>
       <itemPath>../../Common/Ascii.c</itemPath>
+      <itemPath>../../Common/pwm.c</itemPath>
     </logicalFolder>
     <logicalFolder name="ExternalFiles"
                    displayName="Important Files"

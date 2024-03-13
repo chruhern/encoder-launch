@@ -13,6 +13,8 @@
 #include "BOARD.h"
 #include "timers.h"
 #include "Oled.h"
+#include "pwm.h"
+#include "RotaryEncoder.h"
 
 /*
  * 
@@ -34,18 +36,22 @@
 #define startY 31
 #define delayBetweenFlicks 1
 #define scaling 0.35
+#define degtorad 0.01745329252
 float projectileX = 0; //128
 float projectileY = startY; //32
 int oldProjX = 0;
 int oldProjY = startY;
-
+char anglemess[200];
+float shotAngle;
 
 int main(int argc, char** argv) {
     BOARD_Init();
+    PWM_Init();
     printf("\nFlex sensor read initializing\n");
     AD_Init();
     AD_AddPins(AD_A1);
     TIMERS_Init();
+    QEI_Init();
     unsigned int oldMs = 0;
     float flickTimer = 0;
     float result = -1; //if you see this number, an error has occurred
@@ -66,9 +72,18 @@ int main(int argc, char** argv) {
     float time = 0;
     float initialVelocity = 0;
     //float shotAngle = M_PI/4; //45 degrees 
-    float shotAngle = M_PI / 4;
+    //float shotAngle = M_PI / 4;
     bool shouldMove = false;
     while (1) {
+
+        if (!shouldMove) {
+            shotAngle = Get_Degree()*0.01745329252;
+            sprintf(anglemess, "Angle(rad): %f", shotAngle);
+            OledDrawString(anglemess);
+            OledUpdate();
+        }
+
+
         unsigned int ms = TIMERS_GetMilliSeconds();
         if (ms - oldMs >= MSDIFF) { //one ms has passed   
 
@@ -83,9 +98,11 @@ int main(int argc, char** argv) {
             //replace this with actual displacement
 
             //change = initial velocity * time *
-            float diff = ms-oldMs;
+            float diff = ms - oldMs;
             oldMs = ms;
-            if (shouldMove) { 
+            OledDrawString(anglemess);
+            OledUpdate();
+            if (shouldMove) {
                 time += (diff)*0.001; //seconds, in theory
                 projectileX = initialVelocity * time * cosf(shotAngle); //take radians
                 //projectileY = startY;
@@ -100,7 +117,7 @@ int main(int argc, char** argv) {
             if (projectileY < 0) {
                 projectileY = 0;
             }
-            if (projectileX > OLED_DRIVER_PIXEL_COLUMNS){
+            if (projectileX > OLED_DRIVER_PIXEL_COLUMNS) {
                 projectileX = OLED_DRIVER_PIXEL_COLUMNS;
             }
             //projectileX++;
@@ -113,7 +130,7 @@ int main(int argc, char** argv) {
             OledSetPixel(x, y, OLED_COLOR_WHITE);
             OledUpdate();
             oldProjX = projectileX;
-            oldProjY = projectileY; 
+            oldProjY = projectileY;
             //printf("time: %f, x: %f, x int: %d, y:%f, y int: %d\n", time, projectileX, x, projectileY, y);
 
             //printf("%d\n", ms-oldMs); //check how much time passed ...
@@ -147,7 +164,7 @@ int main(int argc, char** argv) {
             if (index >= avgSize) {
                 index = 0;
             }
-            if (flickTimer > 0){
+            if (flickTimer > 0) {
                 flickTimer -= (diff)*0.001;
             }
             //flick detection: when it hits 0 or near zero, and the difference between last value is high
@@ -167,7 +184,7 @@ int main(int argc, char** argv) {
                 }
                 average /= avgSize - deleteX;
                 printf("\nflick detected! Captured shot power: %f\n", average);
-                
+
                 flickTimer = delayBetweenFlicks;
                 time = 0;
                 shouldMove = true;
