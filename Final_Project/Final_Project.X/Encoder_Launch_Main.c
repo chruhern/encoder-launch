@@ -43,6 +43,7 @@
 
 #define OLEDmaxX 127    // used by Christian
 #define OLEDmaxY 31     // used by Christian 
+#define SECOND 500
 #define HIGH 1
 #define LOW 0
 #define lowThreshold 50
@@ -79,7 +80,11 @@ int oldTargetY = minY;
 int upper = 100;
 int lower = 20;
 int OLEDflag = LOW;
+int OLEDmoveFLAG = HIGH;
 static uint8_t BUTTON_EVENT;
+int OLEDtime, movechar;
+;
+
 
 // reticle that tracks shot 
 float reticleX = 0;
@@ -94,6 +99,44 @@ enum GameState {
     Explode // (state 3) target explodes 
 
 };
+
+void LoadTitle(void) {
+    OledDrawChar(8 + movechar, 16, 'E');
+    OledDrawChar(16 + movechar, 16, 'N');
+    OledDrawChar(24 + movechar, 16, 'C');
+    OledDrawChar(32 + movechar, 16, 'O');
+    OledDrawChar(40 + movechar, 16, 'D');
+    OledDrawChar(48 + movechar, 16, 'E');
+    OledDrawChar(56 + movechar, 16, 'R');
+    OledDrawChar(64 + movechar, 16, '*');
+    OledDrawChar(72 + movechar, 16, 'L');
+    OledDrawChar(80 + movechar, 16, 'A');
+    OledDrawChar(88 + movechar, 16, 'U');
+    OledDrawChar(96 + movechar, 16, 'N');
+    OledDrawChar(104 + movechar, 16, 'C');
+    OledDrawChar(112 + movechar, 16, 'H');
+
+    if (TIMERS_GetMilliSeconds() - OLEDtime > SECOND) {
+        if (movechar < 112 && OLEDmoveFLAG) {
+            OledDrawChar(movechar, 16, '\0');
+            movechar += 8;
+            if (movechar == 112) {
+                OLEDmoveFLAG = LOW;
+            }
+
+        } else if (!OLEDmoveFLAG) {
+            OledDrawChar(movechar, 16, '\0');
+            movechar -= 8;
+            if (movechar == 0) {
+                OLEDmoveFLAG = HIGH;
+            }
+        }
+        OledDrawChar(120, 16, '\0');
+        OledUpdate();
+        OLEDtime = TIMERS_GetMilliSeconds();
+    }
+
+}
 
 void UpdateTarget() {
     // generate random target
@@ -181,6 +224,7 @@ int main(int argc, char** argv) {
     AD_Init();
     AD_AddPins(AD_A1);
 
+    movechar = ZERO;
     // initialize reticle (clear x and y positions)
     int i;
     for (i = 0; i < reticleRadius; i++) {
@@ -231,7 +275,7 @@ int main(int argc, char** argv) {
             // find difference in timers
             float diff = ms - oldMs;
             oldMs = ms;
-            
+
             //update flick timer; prevents flicking too many times in single interval
             if (flickTimer > 0) {
                 flickTimer -= (diff)*0.001;
@@ -240,35 +284,26 @@ int main(int argc, char** argv) {
             //run based on game state
             switch (state) {
                 case LoadScreen:
-                    OledDrawChar(8,16,'E');
-                    OledDrawChar(16,16,'N');
-                    OledDrawChar(24,16,'C');
-                    OledDrawChar(32,16,'O');
-                    OledDrawChar(40,16,'D');
-                    OledDrawChar(48,16,'E');
-                    OledDrawChar(56,16,'R');
-                    OledDrawChar(64,16,'*');
-                    OledDrawChar(72,16,'L');
-                    OledDrawChar(80,16,'A');
-                    OledDrawChar(88,16,'U');
-                    OledDrawChar(96,16,'N');
-                    OledDrawChar(104,16,'C');
-                    OledDrawChar(112,16,'H');
-        
-               
-                    OledUpdate();
-                    
-                    BUTTON_EVENT = ButtonsCheckEvents();
-                    if (BUTTON_EVENT&BUTTON_EVENT_1DOWN) {
-                        OLEDflag = HIGH;
-                        UpdateTarget();
-                        state = Aiming;
+                    while (state == LoadScreen) {
+                        // Load title sequence 
+                        LoadTitle();
+                        // BTN1 starts game 
+                        BUTTON_EVENT = ButtonsCheckEvents();
+                        if (BUTTON_EVENT & BUTTON_EVENT_1DOWN) {
+                            // Update OLED flag is high (OLED constantly updates)
+                            OLEDflag = HIGH;
+                            // clear title sequence 
+                            OledClear(OLED_COLOR_BLACK);
+                            // Get target to appear 
+                            UpdateTarget();
+                            state = Aiming; // change state (Aiming)
+                        }
                     }
-
 
                     break;
 
                 case Aiming:
+
                     //update shot angle using rotary encoder
                     shotAngle = Get_Degree() * degtorad;
                     UpdateReticle(); // update reticle based off current shot angle 
@@ -335,6 +370,18 @@ int main(int argc, char** argv) {
                         OledDrawString(angleMessage);
                         // projectile is in air, so remove reticle 
                         ClearOldReticle();
+                    }
+                    
+                    // able to return to title page if BTN1 pressed
+                    BUTTON_EVENT = ButtonsCheckEvents();
+                    if (BUTTON_EVENT & BUTTON_EVENT_1DOWN) {
+                        movechar = ZERO;
+                        // Update OLED flag is high (OLED constantly updates)
+                        OLEDflag = LOW;
+                        // clear title sequence 
+                        OledClear(OLED_COLOR_BLACK);
+                        
+                        state = LoadScreen; // change state (Aiming)
                     }
                     break;
 
