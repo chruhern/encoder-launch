@@ -18,9 +18,7 @@
 #include <time.h>
 #include "Buttons.h"
 
-/*
- * 
- */
+
 
 #define MSDIFF 10  
 //equation constants for flex sensor fitting to % of 
@@ -43,7 +41,8 @@
 
 #define OLEDmaxX 127    // used by Christian
 #define OLEDmaxY 31     // used by Christian 
-#define SECOND 500
+#define OLEDminY 1
+#define SECOND 1000
 #define HIGH 1
 #define LOW 0
 #define lowThreshold 50
@@ -82,9 +81,9 @@ int lower = 20;
 int OLEDflag = LOW;
 int OLEDmoveFLAG = HIGH;
 static uint8_t BUTTON_EVENT;
-int OLEDtime, movechar;
-;
-
+int OLEDtime, movechar, explodetime, explodei;
+int EXPLODEflag;
+int setchar, oldset;
 
 // reticle that tracks shot 
 float reticleX = 0;
@@ -95,8 +94,7 @@ float reticleY = 0;
 enum GameState {
     LoadScreen,
     Aiming, // (state 1) aiming 
-    FlyingThroughAir, // (state 2) projectile is in motion 
-    Explode // (state 3) target explodes 
+    FlyingThroughAir // (state 2) projectile is in motion 
 
 };
 
@@ -116,7 +114,7 @@ void LoadTitle(void) {
     OledDrawChar(104 + movechar, 16, 'C');
     OledDrawChar(112 + movechar, 16, 'H');
 
-    if (TIMERS_GetMilliSeconds() - OLEDtime > SECOND) {
+    if (TIMERS_GetMilliSeconds() - OLEDtime > SECOND / 2) {
         if (movechar < 112 && OLEDmoveFLAG) {
             OledDrawChar(movechar, 16, '\0');
             movechar += 8;
@@ -139,6 +137,7 @@ void LoadTitle(void) {
 }
 
 void UpdateTarget() {
+
     // generate random target
     int random = rand() % (upper - lower + 1) + lower;
     targetX = random; // (x position of target)
@@ -157,22 +156,65 @@ void UpdateTarget() {
     }
 }
 
-void TargetExplode() {
-    /*
-     stay until max y reached 
-     pixels should start in target range 
-     pixels should break diagonally
-     maybe begin with breaking vertical pixels --> once max y reached back to start 
-     */
+void TargetExplode(void) {
+    // OledSetPixel(targetX, OLEDmaxY - 3, OLED_COLOR_WHITE);
+    explodei = ZERO;
+    printf("flag: %d \r\n", EXPLODEflag);
+    printf("i: %d \r\n", explodei);
+    while (explodei < OLEDmaxY) {
+        if (TIMERS_GetMilliSeconds() - explodetime > SECOND / 2) {
+            OledDrawChar(oldset, 16, '\0');
+            OledDrawChar(oldset + 8, 16, '\0');
+            OledDrawChar(oldset + 16, 16, '\0');
+            OledDrawChar(oldset + 24, 16, '\0');
 
-    OledSetPixel(OLEDmaxX, OLEDmaxY, OLED_COLOR_WHITE);
-    OledSetPixel(OLEDmaxX - 1, OLEDmaxY, OLED_COLOR_WHITE);
-    OledSetPixel(OLEDmaxX - 1, OLEDmaxY - 1, OLED_COLOR_WHITE);
-    OledSetPixel(OLEDmaxX, OLEDmaxY - 1, OLED_COLOR_WHITE);
+            int randx = rand() % (upper - lower + 1) + lower;
+            setchar = randx; // (x position of target)
+            // display message 
 
+            OledDrawChar(setchar, 16, 'H');
+            OledDrawChar(setchar + 8, 16, 'I');
+            OledDrawChar(setchar + 16, 16, 'T');
+            OledDrawChar(setchar + 24, 16, '!');
+            OledSetDisplayInverted();
 
+            // direction: straight up
+            OledSetPixel(targetX, OLEDmaxY - explodei, OLED_COLOR_WHITE);
+            OledSetPixel(targetX, OLEDmaxY - explodei + 2, OLED_COLOR_BLACK);
 
+            OledSetPixel((targetX + 3), OLEDmaxY - explodei, OLED_COLOR_WHITE);
+            OledSetPixel((targetX + 3), OLEDmaxY - explodei + 2, OLED_COLOR_BLACK);
+
+            OledSetPixel((targetX - 4), OLEDmaxY - explodei, OLED_COLOR_WHITE);
+            OledSetPixel((targetX - 4), OLEDmaxY - explodei + 2, OLED_COLOR_BLACK);
+
+            // direction: left diagonal 
+            OledSetPixel(targetX - explodei, OLEDmaxY - explodei, OLED_COLOR_WHITE);
+            OledSetPixel(targetX - explodei + 2, OLEDmaxY - explodei + 2, OLED_COLOR_BLACK);
+
+            OledSetPixel((targetX - 5) - explodei, OLEDmaxY - explodei, OLED_COLOR_WHITE);
+            OledSetPixel((targetX - 5) - explodei + 2, OLEDmaxY - explodei + 2, OLED_COLOR_BLACK);
+            // direction: right diagonal 
+            OledSetPixel(targetX + explodei, OLEDmaxY - explodei, OLED_COLOR_WHITE);
+            OledSetPixel(targetX + explodei - 2, OLEDmaxY - explodei + 2, OLED_COLOR_BLACK);
+
+            OledSetPixel((targetX + 5) + explodei, OLEDmaxY - explodei, OLED_COLOR_WHITE);
+            OledSetPixel((targetX + 5) + explodei - 2, OLEDmaxY - explodei + 2, OLED_COLOR_BLACK);
+
+            oldset = setchar;
+            explodei += 2;
+            explodetime = TIMERS_GetMilliSeconds();
+            OledUpdate();
+        }
+    }
+    OledDrawChar(setchar, 16, '\0');
+    OledDrawChar(setchar + 8, 16, '\0');
+    OledDrawChar(setchar + 16, 16, '\0');
+    OledDrawChar(setchar + 24, 16, '\0');
+    OledSetDisplayNormal();
+    UpdateTarget(); // update target if hit 
 }
+
 // define reticles (old and new) 
 int oldReticleX[reticleRadius];
 int oldReticleY[reticleRadius];
@@ -224,7 +266,9 @@ int main(int argc, char** argv) {
     AD_Init();
     AD_AddPins(AD_A1);
 
+    EXPLODEflag = HIGH;
     movechar = ZERO;
+    explodetime = ZERO;
     // initialize reticle (clear x and y positions)
     int i;
     for (i = 0; i < reticleRadius; i++) {
@@ -296,6 +340,7 @@ int main(int argc, char** argv) {
                             OledClear(OLED_COLOR_BLACK);
                             // Get target to appear 
                             UpdateTarget();
+
                             state = Aiming; // change state (Aiming)
                         }
                     }
@@ -371,16 +416,16 @@ int main(int argc, char** argv) {
                         // projectile is in air, so remove reticle 
                         ClearOldReticle();
                     }
-                    
+
                     // able to return to title page if BTN1 pressed
                     BUTTON_EVENT = ButtonsCheckEvents();
                     if (BUTTON_EVENT & BUTTON_EVENT_1DOWN) {
-                        movechar = ZERO;
+
                         // Update OLED flag is high (OLED constantly updates)
                         OLEDflag = LOW;
                         // clear title sequence 
                         OledClear(OLED_COLOR_BLACK);
-                        
+
                         state = LoadScreen; // change state (Aiming)
                     }
                     break;
@@ -402,8 +447,11 @@ int main(int argc, char** argv) {
                         // target boundaries
                         int boundaryHigh = targetX + targetRadius;
                         int boundaryLow = targetX - targetRadius;
+
+
                         if (pos <= boundaryHigh && pos >= boundaryLow) {
-                            UpdateTarget(); // update target if hit 
+                            EXPLODEflag = HIGH;
+                            TargetExplode(); /// -->  INSERTED CHANGE 
                             score++; // increment game score 
                         }
 
@@ -431,12 +479,6 @@ int main(int argc, char** argv) {
                     //controls projectile display
                     OledSetPixel(oldX, oldY, OLED_COLOR_BLACK);
                     OledSetPixel(x, y, OLED_COLOR_WHITE);
-                    break;
-
-                case Explode:
-                    TargetExplode();
-                    //OledDrawString("TARGET HIT");
-                    state = Aiming;
                     break;
             }
             //always update screen
