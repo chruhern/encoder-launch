@@ -16,6 +16,7 @@
 #include "pwm.h"
 #include "RotaryEncoder.h" 
 #include <time.h>
+#include "Buttons.h"
 
 /*
  * 
@@ -40,7 +41,10 @@
 #define quadraticMinY 465.262
 #define quadraticMaxY 943.7
 
-
+#define OLEDmaxX 127    // used by Christian
+#define OLEDmaxY 31     // used by Christian 
+#define HIGH 1
+#define LOW 0
 #define lowThreshold 50
 #define avgSize 20
 #define deleteX 10
@@ -74,6 +78,8 @@ int oldTargetX = 127;
 int oldTargetY = minY;
 int upper = 100;
 int lower = 20;
+int OLEDflag = LOW;
+static uint8_t BUTTON_EVENT;
 
 // reticle that tracks shot 
 float reticleX = 0;
@@ -82,8 +88,11 @@ float reticleY = 0;
 // game states 
 
 enum GameState {
+    LoadScreen,
     Aiming, // (state 1) aiming 
-    FlyingThroughAir // (state 2) projectile is in motion 
+    FlyingThroughAir, // (state 2) projectile is in motion 
+    Explode // (state 3) target explodes 
+
 };
 
 void UpdateTarget() {
@@ -105,6 +114,22 @@ void UpdateTarget() {
     }
 }
 
+void TargetExplode() {
+    /*
+     stay until max y reached 
+     pixels should start in target range 
+     pixels should break diagonally
+     maybe begin with breaking vertical pixels --> once max y reached back to start 
+     */
+
+    OledSetPixel(OLEDmaxX, OLEDmaxY, OLED_COLOR_WHITE);
+    OledSetPixel(OLEDmaxX - 1, OLEDmaxY, OLED_COLOR_WHITE);
+    OledSetPixel(OLEDmaxX - 1, OLEDmaxY - 1, OLED_COLOR_WHITE);
+    OledSetPixel(OLEDmaxX, OLEDmaxY - 1, OLED_COLOR_WHITE);
+
+
+
+}
 // define reticles (old and new) 
 int oldReticleX[reticleRadius];
 int oldReticleY[reticleRadius];
@@ -125,7 +150,7 @@ void UpdateReticle() {
     int i;
     for (i = 0; i < reticleRadius; i++) {
         //calculate reticle position
-        reticleX = (i * cos(shotAngle));    // reticle (x position)
+        reticleX = (i * cos(shotAngle)); // reticle (x position)
         reticleY = (startY - (i * sin(shotAngle))); // reticle (y position)
         // type case reticle floats to integers
         int pixelRetX = (int) reticleX;
@@ -133,7 +158,7 @@ void UpdateReticle() {
         // set old reticle x and y to updated reticle positions
         oldReticleX[i] = pixelRetX;
         oldReticleY[i] = pixelRetY;
-        
+
         // update reticle positions on OLED based off i
         if (i % 2 == 0) {
             OledSetPixel(pixelRetX, pixelRetY, OLED_COLOR_BLACK);
@@ -152,9 +177,10 @@ int main(int argc, char** argv) {
     TIMERS_Init();
     QEI_Init();
     OledInit();
+    ButtonsInit();
     AD_Init();
     AD_AddPins(AD_A1);
-    
+
     // initialize reticle (clear x and y positions)
     int i;
     for (i = 0; i < reticleRadius; i++) {
@@ -162,7 +188,7 @@ int main(int argc, char** argv) {
         oldReticleY[i] = 0;
     }
     printf("\nFlex sensor read initializing\n");
-    
+
     // initialize target x position
     targetX -= targetRadius;
     // initialize timers 
@@ -177,12 +203,12 @@ int main(int argc, char** argv) {
     for (i = 0; i < avgSize; i++) {
         previousData[i] = 0;
     }
-    
+
     int index = 0;
     float requiredFlickDelta = 5;
 
     //OledSetPixel(0, 16, OLED_COLOR_WHITE);
-    OledUpdate();
+    //OledUpdate();
     float initialVelocity = 0;
     //to implement
     //add sound effects 
@@ -191,32 +217,61 @@ int main(int argc, char** argv) {
     //set random position for target
     //random range is 10-127
     srand(time(0));
-    UpdateTarget();
-    
+    //UpdateTarget();
+
     // initialize game state to aiming 
-    enum GameState state = Aiming;
-    int score = 0;  // initialize score 
-    float time = 0; 
+    enum GameState state = LoadScreen;
+    int score = 0; // initialize score 
+    float time = 0;
 
     while (1) {
         // de bounce protocol
         unsigned int ms = TIMERS_GetMilliSeconds();
         if (ms - oldMs >= MSDIFF) { //some ms has passed
             // find difference in timers
-            float diff = ms - oldMs;    
+            float diff = ms - oldMs;
             oldMs = ms;
             
             //update flick timer; prevents flicking too many times in single interval
             if (flickTimer > 0) {
                 flickTimer -= (diff)*0.001;
             }
-            
+
             //run based on game state
             switch (state) {
+                case LoadScreen:
+                    OledDrawChar(8,16,'E');
+                    OledDrawChar(16,16,'N');
+                    OledDrawChar(24,16,'C');
+                    OledDrawChar(32,16,'O');
+                    OledDrawChar(40,16,'D');
+                    OledDrawChar(48,16,'E');
+                    OledDrawChar(56,16,'R');
+                    OledDrawChar(64,16,'*');
+                    OledDrawChar(72,16,'L');
+                    OledDrawChar(80,16,'A');
+                    OledDrawChar(88,16,'U');
+                    OledDrawChar(96,16,'N');
+                    OledDrawChar(104,16,'C');
+                    OledDrawChar(112,16,'H');
+        
+               
+                    OledUpdate();
+                    
+                    BUTTON_EVENT = ButtonsCheckEvents();
+                    if (BUTTON_EVENT&BUTTON_EVENT_1DOWN) {
+                        OLEDflag = HIGH;
+                        UpdateTarget();
+                        state = Aiming;
+                    }
+
+
+                    break;
+
                 case Aiming:
                     //update shot angle using rotary encoder
                     shotAngle = Get_Degree() * degtorad;
-                    UpdateReticle();    // update reticle based off current shot angle 
+                    UpdateReticle(); // update reticle based off current shot angle 
 
                     //controls flex sensor reading:
                     unsigned int AD = AD_ReadADPin(AD_A1);
@@ -227,12 +282,12 @@ int main(int argc, char** argv) {
                         result = 0;
                     } else {
                         float eq = -(b + sqrt(pow(b, 2) - 4 * a * c + 4 * a * AD)) / (2 * a); //solves for x of the quadratic eq
-                        result = eq * 100 / quadraticMinX;  // calculate percentage 
+                        result = eq * 100 / quadraticMinX; // calculate percentage 
                     }
                     // difference in flex sensor readings 
                     float delta = AD - oldResult;
                     oldResult = AD;
-                    
+
                     requiredFlickDelta = baseFlickDelta + result / 10; //adjust sensitivity as finger tightens;this might not actually do anything
 
                     //update moving average
@@ -282,14 +337,14 @@ int main(int argc, char** argv) {
                         ClearOldReticle();
                     }
                     break;
-                    
+
                 case FlyingThroughAir:
                     time += (diff) * mstos; //seconds, in theory
-                    
+
                     //controls projectile movement
                     projectileX = initialVelocity * time * cosf(shotAngle); // projectiles x position
                     float startingY = minY; //set as float so we can do math on it
-                    projectileY = startingY - (initialVelocity * time * sinf(shotAngle) - 0.5 * GRAVITY * pow(time, 2));    // projectiles y position
+                    projectileY = startingY - (initialVelocity * time * sinf(shotAngle) - 0.5 * GRAVITY * pow(time, 2)); // projectiles y position
 
                     //stop it from going out of bounds. if it hits the floor, then stop
                     if (projectileY >= minY) {
@@ -302,13 +357,14 @@ int main(int argc, char** argv) {
                         int boundaryLow = targetX - targetRadius;
                         if (pos <= boundaryHigh && pos >= boundaryLow) {
                             UpdateTarget(); // update target if hit 
-                            score++;    // increment game score 
+                            score++; // increment game score 
                         }
-                        
+
                         // reset game parameters 
                         projectileX = 0;
                         projectileY = minY;
-                        state = Aiming;
+                        state = Aiming; //********* PREV 
+                        //state = Explode;
                     }
                     // stop projectile from leaving bounds 
                     if (projectileY < 0) {
@@ -329,9 +385,18 @@ int main(int argc, char** argv) {
                     OledSetPixel(oldX, oldY, OLED_COLOR_BLACK);
                     OledSetPixel(x, y, OLED_COLOR_WHITE);
                     break;
+
+                case Explode:
+                    TargetExplode();
+                    //OledDrawString("TARGET HIT");
+                    state = Aiming;
+                    break;
             }
             //always update screen
-            OledUpdate();
+            if (OLEDflag == HIGH) {
+                OledUpdate();
+            }
+            //OledUpdate();
         }
     }
 }
