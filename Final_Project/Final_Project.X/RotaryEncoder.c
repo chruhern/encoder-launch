@@ -129,10 +129,10 @@ void SetColor() {
     R = ConvertColor(R);
     G = ConvertColor(G);
     B = ConvertColor(B);
-
-    PWM_SetDutyCycle(PWM_PORTY04, R); //R
-    PWM_SetDutyCycle(PWM_PORTY12, G); //G
-    PWM_SetDutyCycle(PWM_PORTZ06, B); //B
+//commented out for now
+//    PWM_SetDutyCycle(PWM_PORTY04, R); //R
+//    PWM_SetDutyCycle(PWM_PORTY12, G); //G
+//    PWM_SetDutyCycle(PWM_PORTZ06, B); //B
     //printf("Converted: R: %d G: %d B: %d\n", R, G, B);
 
 }

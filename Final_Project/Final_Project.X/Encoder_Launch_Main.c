@@ -17,8 +17,7 @@
 #include "RotaryEncoder.h" 
 #include <time.h>
 #include "Buttons.h"
-
-
+#include "ToneGeneration.h"
 
 #define MSDIFF 10  
 //equation constants for flex sensor fitting to % of 
@@ -48,7 +47,7 @@
 #define lowThreshold 50
 #define avgSize 20
 #define deleteX 10
-#define baseFlickDelta 45
+#define baseFlickDelta 65
 #define maxFlickDelta 200
 #define GRAVITY 9.80665
 #define minY 31
@@ -57,8 +56,24 @@
 #define scaling 0.35
 #define degtorad 0.01745329252
 #define mstos 0.001
-#define reticleRadius 10
 
+#define SmoothFactor 0.05  
+#define G 392
+#define E 329.63
+#define C5 523.25
+#define E5 659.25
+#define Aflat 415.3
+#define Eflat 311.13
+#define E5flat 622.25
+#define Bflat 466.16
+#define D 293.66
+#define D5 587.33
+#define F5 698.46
+#define rest 7000
+#define C 261.63
+#define G5 783.99
+
+int reticleLength = 10;
 //objects in world are defined as float coordinates x and y, with radius r
 float projectileX = 0; // (128) max-x position on OLED 
 float projectileY = minY; // (32) max-y position on OLED 
@@ -71,7 +86,7 @@ char angleMessage[200];
 float shotAngle;
 float oldShotAngle = 0;
 // target has a radius of 5 
-int targetRadius = 5;
+int targetRadius = 20;
 int targetX = maxX;
 int targetY = minY;
 int oldTargetX = 127;
@@ -95,8 +110,24 @@ enum GameState {
     LoadScreen,
     Aiming, // (state 1) aiming 
     FlyingThroughAir // (state 2) projectile is in motion 
-
 };
+
+enum SoundStates {
+    Silence,
+    Pew,
+    Win
+};
+
+
+static int WinningTune[] = {G, E, G, E, G, C5, E5, E5, C5, rest,
+    Aflat, Eflat, Aflat, Eflat, Aflat, C5, E5flat, E5flat, C5, rest,
+    Bflat, D, Bflat, D, Bflat, D5, F5, F5, D5, D5, D5, C5, C5, C5, C5};
+static int pew[] = {G5, F5, E5, D5, C5};
+int curIndex = 0;
+
+//void PlayFlexSound(){
+//    // 
+//}
 
 void LoadTitle(void) {
     OledDrawChar(8 + movechar, 16, 'E');
@@ -137,7 +168,6 @@ void LoadTitle(void) {
 }
 
 void UpdateTarget() {
-
     // generate random target
     int random = rand() % (upper - lower + 1) + lower;
     targetX = random; // (x position of target)
@@ -148,6 +178,7 @@ void UpdateTarget() {
     for (i = -targetRadius; i < targetRadius; i++) {
         OledSetPixel(oldTargetX + i, oldTargetY, OLED_COLOR_BLACK);
     }
+    targetRadius -= 2;
     // set new target position color 
     oldTargetX = targetX;
     oldTargetY = targetY;
@@ -155,6 +186,9 @@ void UpdateTarget() {
         OledSetPixel(targetX + i, targetY, OLED_COLOR_WHITE);
     }
 }
+unsigned int oldSoundTimer = 0;
+
+enum SoundStates soundState = Silence;
 
 void TargetExplode(void) {
     // OledSetPixel(targetX, OLEDmaxY - 3, OLED_COLOR_WHITE);
@@ -162,7 +196,29 @@ void TargetExplode(void) {
     printf("flag: %d \r\n", EXPLODEflag);
     printf("i: %d \r\n", explodei);
     while (explodei < OLEDmaxY) {
-        if (TIMERS_GetMilliSeconds() - explodetime > SECOND / 2) {
+        unsigned int soundTimer = TIMERS_GetMilliSeconds();
+        if (soundTimer - oldSoundTimer >= MSDIFF * 4) {
+            oldSoundTimer = soundTimer;
+            switch (soundState) {
+                case Silence: //do nothing
+                    break;
+                case Pew:
+                    break;
+                case Win:
+                    if (curIndex < 35) {
+                        ToneGeneration_SetFrequency(WinningTune[curIndex]);
+                        ToneGeneration_ToneOn();
+                        curIndex++;
+                    } else {
+                        curIndex = 0;
+                        ToneGeneration_ToneOff();
+                        soundState = Silence;
+                    }
+                    break;
+
+            }
+        }
+        if (TIMERS_GetMilliSeconds() - explodetime > SECOND / 10) {
             OledDrawChar(oldset, 16, '\0');
             OledDrawChar(oldset + 8, 16, '\0');
             OledDrawChar(oldset + 16, 16, '\0');
@@ -214,15 +270,15 @@ void TargetExplode(void) {
     OledSetDisplayNormal();
     UpdateTarget(); // update target if hit 
 }
-
+#define MAXRETICLELEN 25
 // define reticles (old and new) 
-int oldReticleX[reticleRadius];
-int oldReticleY[reticleRadius];
+int oldReticleX[MAXRETICLELEN];
+int oldReticleY[MAXRETICLELEN];
 
 void ClearOldReticle() {
     // clear old reticle (set color black)
     int i;
-    for (i = 0; i < reticleRadius; i++) {
+    for (i = 0; i < MAXRETICLELEN; i++) {
         OledSetPixel(oldReticleX[i], oldReticleY[i], OLED_COLOR_BLACK);
     }
 }
@@ -233,7 +289,7 @@ void UpdateReticle() {
     //use old shot angle and new shot angle to calculate reticle positions; 
     ClearOldReticle();
     int i;
-    for (i = 0; i < reticleRadius; i++) {
+    for (i = 0; i < reticleLength; i++) {
         //calculate reticle position
         reticleX = (i * cos(shotAngle)); // reticle (x position)
         reticleY = (startY - (i * sin(shotAngle))); // reticle (y position)
@@ -264,21 +320,20 @@ int main(int argc, char** argv) {
     OledInit();
     ButtonsInit();
     AD_Init();
+    AD_AddPins(AD_A0);
     AD_AddPins(AD_A1);
+    ToneGeneration_Init();
 
     EXPLODEflag = HIGH;
     movechar = ZERO;
     explodetime = ZERO;
     // initialize reticle (clear x and y positions)
     int i;
-    for (i = 0; i < reticleRadius; i++) {
+    for (i = 0; i < reticleLength; i++) {
         oldReticleX[i] = 0;
         oldReticleY[i] = 0;
     }
-    printf("\nFlex sensor read initializing\n");
-
-    // initialize target x position
-    targetX -= targetRadius;
+    printf("\nEncoder Launch Initializing\n");
     // initialize timers 
     unsigned int oldMs = 0;
     float flickTimer = 0;
@@ -291,20 +346,11 @@ int main(int argc, char** argv) {
     for (i = 0; i < avgSize; i++) {
         previousData[i] = 0;
     }
-
     int index = 0;
     float requiredFlickDelta = 5;
-
-    //OledSetPixel(0, 16, OLED_COLOR_WHITE);
-    //OledUpdate();
     float initialVelocity = 0;
-    //to implement
-    //add sound effects 
-    //define flat ground and walls?
-
-    //set random position for target
     //random range is 10-127
-    srand(time(0));
+    srand(time(0)); //not sure this does anything...
     //UpdateTarget();
 
     // initialize game state to aiming 
@@ -312,9 +358,34 @@ int main(int argc, char** argv) {
     int score = 0; // initialize score 
     float time = 0;
 
+
     while (1) {
         // de bounce protocol
         unsigned int ms = TIMERS_GetMilliSeconds();
+        unsigned int soundTimer = TIMERS_GetMilliSeconds();
+        if (soundTimer - oldSoundTimer >= MSDIFF * 4) {
+            oldSoundTimer = soundTimer;
+
+            switch (soundState) {
+                case Silence: //do nothing
+                    break;
+                case Pew: //play sound
+                    if (curIndex < 5) {
+                        ToneGeneration_SetFrequency(pew[curIndex]);
+                        ToneGeneration_ToneOn();
+                        curIndex++;
+                    } else { //sound finished
+                        curIndex = 0;
+                        ToneGeneration_ToneOff();
+                        soundState = Silence;
+                    }
+                    break;
+                case Win:
+                    break;
+            }
+        }
+
+
         if (ms - oldMs >= MSDIFF) { //some ms has passed
             // find difference in timers
             float diff = ms - oldMs;
@@ -324,6 +395,7 @@ int main(int argc, char** argv) {
             if (flickTimer > 0) {
                 flickTimer -= (diff)*0.001;
             }
+
 
             //run based on game state
             switch (state) {
@@ -348,7 +420,6 @@ int main(int argc, char** argv) {
                     break;
 
                 case Aiming:
-
                     //update shot angle using rotary encoder
                     shotAngle = Get_Degree() * degtorad;
                     UpdateReticle(); // update reticle based off current shot angle 
@@ -377,12 +448,10 @@ int main(int argc, char** argv) {
                         index = 0;
                     }
 
-                    //flick detection: when it hits 0 or near zero, and the difference between last value is high 
+                    //flick detection: when it hits 0 or near zero, and the difference between last value is high  
 
-                    // display data on OLED 
-                    sprintf(angleMessage, "Score: %d; Power: %0.0f   ", score, result); //display without extra decimal places 
-                    OledDrawString(angleMessage);
-
+                    printf("\nflickdelta : %f\n", delta);
+                    float average = 0;
                     if (delta >= requiredFlickDelta && delta <= maxFlickDelta && flickTimer <= 0) { //result <= lowThreshold &&;
                         int i = 0;
                         for (i = 0; i < deleteX; i++) { //get rid of last x numbers by setting to 0
@@ -392,8 +461,6 @@ int main(int argc, char** argv) {
                                 index = avgSize - 1;
                             }
                         }
-
-                        float average = 0;
                         i = 0;
                         for (int i = 0; i < avgSize; i++) { //take average of non-zero
                             average += previousData[i];
@@ -401,7 +468,7 @@ int main(int argc, char** argv) {
                         average /= avgSize - deleteX;
 
 
-                        printf("\nflick detected! Captured shot power: %f\n", average);
+                        //printf("\nflick detected! Captured shot power: %f\n", average);
                         //set important variables on flick to start projectile moving
                         flickTimer = delayBetweenFlicks;
                         time = 0;
@@ -409,13 +476,25 @@ int main(int argc, char** argv) {
                         initialVelocity = average * scaling;
                         // change state (projectile in motion)
                         state = FlyingThroughAir;
+                        curIndex = 0;
+                        soundState = Pew;
 
                         // display message on OLED (flick detected)
                         sprintf(angleMessage, "Score: %d; Power: %0.0f   ", score, average); //display without extra decimal places 
                         OledDrawString(angleMessage);
                         // projectile is in air, so remove reticle 
                         ClearOldReticle();
+                    } else {
+                        i = 0;
+                        for (int i = 0; i < avgSize; i++) { //take average of non-zero
+                            average += previousData[i];
+                        }
+                        average /= avgSize;
+                        // display data on OLED 
+                        sprintf(angleMessage, "Score: %d; Power: %0.0f   ", score, average); //display without extra decimal places 
+                        OledDrawString(angleMessage);
                     }
+                    reticleLength = (int) average / 5 + 5;
 
                     // able to return to title page if BTN1 pressed
                     BUTTON_EVENT = ButtonsCheckEvents();
@@ -431,7 +510,9 @@ int main(int argc, char** argv) {
                     break;
 
                 case FlyingThroughAir:
-                    time += (diff) * mstos; //seconds, in theory
+                    sprintf(angleMessage, "Score: %d; Power: %0.0f   ", score, average); //display without extra decimal places 
+                    OledDrawString(angleMessage);
+                    time += (diff) * mstos * 4; //seconds, in theory
 
                     //controls projectile movement
                     projectileX = initialVelocity * time * cosf(shotAngle); // projectiles x position
@@ -449,7 +530,9 @@ int main(int argc, char** argv) {
                         int boundaryLow = targetX - targetRadius;
 
 
-                        if (pos <= boundaryHigh && pos >= boundaryLow) {
+                        if (pos <= boundaryHigh && pos >= boundaryLow) { //hit detected
+                            curIndex = 0;
+                            soundState = Win;
                             EXPLODEflag = HIGH;
                             TargetExplode(); /// -->  INSERTED CHANGE 
                             score++; // increment game score 
