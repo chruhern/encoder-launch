@@ -5,6 +5,7 @@
  * Created on March 8, 2024, 4:13 PM
  */
 
+// libraries 
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdbool.h>
@@ -19,6 +20,9 @@
 #include "Buttons.h"
 #include "ToneGeneration.h"
 
+/*
+ PUBLIC DEFINES 
+ */
 #define MSDIFF 10  
 //equation constants for flex sensor fitting to % of 
 //first calibration attempt
@@ -56,6 +60,7 @@
 #define scaling 0.35
 #define degtorad 0.01745329252
 #define mstos 0.001
+#define IMUrad 900
 
 #define SmoothFactor 0.05  
 #define G 392
@@ -72,7 +77,13 @@
 #define rest 7000
 #define C 261.63
 #define G5 783.99
+#define SFX 0.0019
+#define BX 0.0131
 
+
+/*
+ PRIVATE VARIABLES 
+ */
 int reticleLength = 10;
 //objects in world are defined as float coordinates x and y, with radius r
 float projectileX = 0; // (128) max-x position on OLED 
@@ -99,17 +110,19 @@ static uint8_t BUTTON_EVENT;
 int OLEDtime, movechar, explodetime, explodei;
 int EXPLODEflag;
 int setchar, oldset;
+int timedifference;
+int IMUflag = LOW;
+int gyroflag = LOW;
 
 // reticle that tracks shot 
 float reticleX = 0;
 float reticleY = 0;
 
-// game states 
-
 enum GameState {
-    LoadScreen,
+    LoadScreen, // (state 0) load screen
     Aiming, // (state 1) aiming 
-    FlyingThroughAir // (state 2) projectile is in motion 
+    FlyingThroughAir, // (state 2) projectile is in motion 
+    IMU
 };
 
 enum SoundStates {
@@ -124,10 +137,6 @@ static int WinningTune[] = {G, E, G, E, G, C5, E5, E5, C5, rest,
     Bflat, D, Bflat, D, Bflat, D5, F5, F5, D5, D5, D5, C5, C5, C5, C5};
 static int pew[] = {G5, F5, E5, D5, C5};
 int curIndex = 0;
-
-//void PlayFlexSound(){
-//    // 
-//}
 
 void LoadTitle(void) {
     OledDrawChar(8 + movechar, 16, 'E');
@@ -311,8 +320,20 @@ void UpdateReticle() {
     oldShotAngle = shotAngle;
 }
 
+int GyroAngle(void) {
+    int gyroPitch = (BNO055_ReadGyroX() / 16);
+    int accelX = BNO055_ReadAccelX() / 900;
+    int gyroRoll = (BNO055_ReadGyroY() / 16);
+
+    printf("GYRO: %d    ACC: %d     GYROz: %d   GYROy: %d\r\n", gyroPitch, accelX, BNO055_ReadGyroZ() / 16, BNO055_ReadGyroY() / 16);
+    if ((gyroPitch >= 0) && (gyroRoll > -177)) {
+        return gyroPitch;
+    } else{
+        return 90;
+    }
+}
+
 int main(int argc, char** argv) {
-    // pull libraries 
     BOARD_Init();
     PWM_Init();
     TIMERS_Init();
@@ -323,7 +344,9 @@ int main(int argc, char** argv) {
     AD_AddPins(AD_A0);
     AD_AddPins(AD_A1);
     ToneGeneration_Init();
+    BNO055_Init();
 
+    timedifference = ZERO;
     EXPLODEflag = HIGH;
     movechar = ZERO;
     explodetime = ZERO;
@@ -385,7 +408,6 @@ int main(int argc, char** argv) {
             }
         }
 
-
         if (ms - oldMs >= MSDIFF) { //some ms has passed
             // find difference in timers
             float diff = ms - oldMs;
@@ -401,29 +423,54 @@ int main(int argc, char** argv) {
             switch (state) {
                 case LoadScreen:
                     while (state == LoadScreen) {
+                        gyroflag = LOW;
                         // Load title sequence 
                         LoadTitle();
                         // BTN1 starts game 
                         BUTTON_EVENT = ButtonsCheckEvents();
                         if (BUTTON_EVENT & BUTTON_EVENT_1DOWN) {
+                            // set IMU flag low 
+                            IMUflag = LOW;
                             // Update OLED flag is high (OLED constantly updates)
                             OLEDflag = HIGH;
                             // clear title sequence 
                             OledClear(OLED_COLOR_BLACK);
                             // Get target to appear 
                             UpdateTarget();
-
                             state = Aiming; // change state (Aiming)
+                        } else if (BUTTON_EVENT & BUTTON_EVENT_2DOWN) {
+                            // set IMU flag high 
+                            IMUflag = HIGH;
+                            // Update OLED flag is high (OLED constantly updates)
+                            OLEDflag = HIGH;
+                            // clear title sequence 
+                            OledClear(OLED_COLOR_BLACK);
+                            // Get target to appear 
+                            UpdateTarget();
+                            // update State to IMU mode 
+                            //state = Aiming;
+                            state = Aiming;
                         }
+
                     }
 
                     break;
 
                 case Aiming:
                     //update shot angle using rotary encoder
-                    shotAngle = Get_Degree() * degtorad;
-                    UpdateReticle(); // update reticle based off current shot angle 
-
+                    if (!IMUflag) {
+                        shotAngle = Get_Degree() * degtorad;
+                        UpdateReticle(); // update reticle based off current shot angle 
+                    } else if (IMUflag) {
+                        if (TIMERS_GetMilliSeconds() - timedifference > 200) {
+                            shotAngle = GyroAngle() * degtorad;
+                            //printf("%f\r\n", shotAngle);
+                            UpdateReticle();
+                            timedifference = TIMERS_GetMilliSeconds();
+                        }
+                    }
+                    //shotAngle = Get_Degree() * degtorad;
+                    //UpdateReticle(); // update reticle based off current shot angle 
                     //controls flex sensor reading:
                     unsigned int AD = AD_ReadADPin(AD_A1);
                     //if you want to know how this works, check matlab code
@@ -450,7 +497,7 @@ int main(int argc, char** argv) {
 
                     //flick detection: when it hits 0 or near zero, and the difference between last value is high  
 
-                    printf("\nflickdelta : %f\n", delta);
+                    //printf("\nflickdelta : %f\n", delta);  COMMENTED OUT
                     float average = 0;
                     if (delta >= requiredFlickDelta && delta <= maxFlickDelta && flickTimer <= 0) { //result <= lowThreshold &&;
                         int i = 0;
@@ -500,6 +547,14 @@ int main(int argc, char** argv) {
                     BUTTON_EVENT = ButtonsCheckEvents();
                     if (BUTTON_EVENT & BUTTON_EVENT_1DOWN) {
 
+                        // Update OLED flag is high (OLED constantly updates)
+                        OLEDflag = LOW;
+                        // clear title sequence 
+                        OledClear(OLED_COLOR_BLACK);
+
+                        state = LoadScreen; // change state (Aiming)
+                    } else if (BUTTON_EVENT & BUTTON_EVENT_2DOWN) {
+                        IMUflag = LOW;
                         // Update OLED flag is high (OLED constantly updates)
                         OLEDflag = LOW;
                         // clear title sequence 
@@ -563,6 +618,18 @@ int main(int argc, char** argv) {
                     OledSetPixel(oldX, oldY, OLED_COLOR_BLACK);
                     OledSetPixel(x, y, OLED_COLOR_WHITE);
                     break;
+                case IMU:
+                    if (TIMERS_GetMilliSeconds() - timedifference > 200) {
+                        shotAngle = GyroAngle();
+                        //UpdateReticle();
+                        //printf("IMU ROLL:%f\r\n", shotAngle);
+                        if (shotAngle < 90) {
+                            printf("%.1f  %d \r\n", shotAngle, BNO055_ReadAccelX() / 900);
+                        }
+                        timedifference = TIMERS_GetMilliSeconds();
+                    }
+                    break;
+
             }
             //always update screen
             if (OLEDflag == HIGH) {

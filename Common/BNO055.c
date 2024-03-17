@@ -291,7 +291,7 @@ char BNO055_Init(void) {
     /*set units*/
     byteReturn = I2C_WriteReg(BNO055_ADDRESS_A, BNO055_UNIT_SEL_ADDR, UNITS_PARAM);
     /* Set operation mode to AMG */
-    byteReturn = I2C_WriteReg(BNO055_ADDRESS_A, BNO055_OPR_MODE_ADDR, OPERATION_MODE_AMG);
+    byteReturn = I2C_WriteReg(BNO055_ADDRESS_A, BNO055_OPR_MODE_ADDR, OPERATION_MODE_NDOF);
     return (byteReturn);
     
 }
@@ -303,7 +303,7 @@ char BNO055_Init(void) {
  * @brief reads sensor axis as given by name
  * @author Aaron Hunter*/
 int BNO055_ReadAccelX() {
-    return (I2C_ReadInt(BNO055_ADDRESS_A, BNO055_ACCEL_DATA_X_LSB_ADDR, 0));
+    return (I2C_ReadInt(BNO055_ADDRESS_A, BNO055_GRAVITY_DATA_X_LSB_ADDR, 0));
 }
 
 /**
@@ -313,7 +313,7 @@ int BNO055_ReadAccelX() {
  * @brief reads sensor axis as given by name
  * @author Aaron Hunter*/
 int BNO055_ReadAccelY() {
-    return (I2C_ReadInt(BNO055_ADDRESS_A, BNO055_ACCEL_DATA_Y_LSB_ADDR, 0));
+    return (I2C_ReadInt(BNO055_ADDRESS_A, BNO055_GRAVITY_DATA_Y_LSB_ADDR, 0));
 }
 
 /**
@@ -323,7 +323,7 @@ int BNO055_ReadAccelY() {
  * @brief reads sensor axis as given by name
  * @author Aaron Hunter*/
 int BNO055_ReadAccelZ() {
-    return (I2C_ReadInt(BNO055_ADDRESS_A, BNO055_ACCEL_DATA_Z_LSB_ADDR, 0));
+    return (I2C_ReadInt(BNO055_ADDRESS_A, BNO055_GRAVITY_DATA_Z_LSB_ADDR, 0));
 }
 
 /**
@@ -333,7 +333,7 @@ int BNO055_ReadAccelZ() {
  * @brief reads sensor axis as given by name
  * @author Aaron Hunter*/
 int BNO055_ReadGyroX() {
-    return (I2C_ReadInt(BNO055_ADDRESS_A, BNO055_GYRO_DATA_X_LSB_ADDR, 0));
+    return (I2C_ReadInt(BNO055_ADDRESS_A, BNO055_EULER_R_LSB_ADDR, 0));
 }
 
 /**
@@ -343,7 +343,7 @@ int BNO055_ReadGyroX() {
  * @brief reads sensor axis as given by name
  * @author Aaron Hunter*/
 int BNO055_ReadGyroY() {
-    return (I2C_ReadInt(BNO055_ADDRESS_A, BNO055_GYRO_DATA_Y_LSB_ADDR, 0));
+    return (I2C_ReadInt(BNO055_ADDRESS_A, BNO055_EULER_P_LSB_ADDR, 0));
 }
 
 /**
@@ -353,7 +353,7 @@ int BNO055_ReadGyroY() {
  * @brief reads sensor axis as given by name
  * @author Aaron Hunter*/
 int BNO055_ReadGyroZ() {
-    return (I2C_ReadInt(BNO055_ADDRESS_A, BNO055_GYRO_DATA_Z_LSB_ADDR, 0));
+    return (I2C_ReadInt(BNO055_ADDRESS_A, BNO055_EULER_H_LSB_ADDR, 0));
 }
 
 /**
