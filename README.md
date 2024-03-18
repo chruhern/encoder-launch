@@ -10,17 +10,6 @@ Installation
 git clone https://git.ucsc.edu/ece167_master/winter-2024/encoder-launch.git
 2. Connect hardware components according to the provided schematics:
   
-
-Fig. 0 Block Diagram of Project 
-  
-
-Fig. 1 Wiring Diagram of Speaker
-  
-
-Fig 2: Rotary Encoder Wiring Diagram 
-  
-
-Fig 3: BNO055 Wiring Diagram 
 Usage
 1. Run the game software Final_Project.x located in the Final_Project folder on your PIC32 microcontroller using MPLABX’s Make and Program Device button
           

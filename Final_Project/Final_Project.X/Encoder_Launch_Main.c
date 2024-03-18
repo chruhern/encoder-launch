@@ -325,10 +325,11 @@ int GyroAngle(void) {
     int accelX = BNO055_ReadAccelX() / 900;
     int gyroRoll = (BNO055_ReadGyroY() / 16);
 
-    printf(" %d  %d  %d\r\n", gyroPitch, BNO055_ReadGyroZ() / 16, BNO055_ReadGyroY() / 16);
+    //printf(" %d  %d  %d\r\n", gyroPitch, BNO055_ReadGyroZ() / 16, BNO055_ReadGyroY() / 16);
+    printf("%d %d\r\n", gyroPitch, accelX);
     if ((gyroPitch >= 0) && (gyroRoll > -177)) {
         return gyroPitch;
-    } else{
+    } else {
         return 90;
     }
 }
